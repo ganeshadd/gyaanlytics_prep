@@ -54,7 +54,10 @@ jobs:
           sed -i "s/^SECRET_KEY=$/SECRET_KEY=$(openssl rand -hex 32)/" .env
           sed -i "s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
           sed -i "s/^QDRANT_API_KEY=$/QDRANT_API_KEY=$(openssl rand -hex 24)/" .env
-          sed -i "s/^SMTP_HOST=$/SMTP_HOST=smtp.invalid/" .env
+          # The built-in mail server, as a self-hosted install uses it
+          sed -i "s/^SMTP_HOST=$/SMTP_HOST=mail/; s/^SMTP_PORT=.*/SMTP_PORT=25/; s/^SMTP_SECURITY=.*/SMTP_SECURITY=none/" .env
+          sed -i "s/^MAIL_FROM=.*/MAIL_FROM=Gyaanlytics <no-reply@localhost>/" .env
+          printf 'COMPOSE_PROFILES=mail\nMAIL_DOMAIN=localhost\n' >> .env
           sed -i "s/^ADMIN_EMAIL=$/ADMIN_EMAIL=ci@example.com/" .env
           sed -i "s/^ADMIN_PASSWORD=$/ADMIN_PASSWORD=$(openssl rand -hex 12)/" .env
       - run: docker compose build
@@ -72,6 +75,12 @@ jobs:
           curl -fsSk https://localhost/api/subscriptions/plans | grep -q '"code":"pro"'
           curl -fsSk -o /dev/null -w "%{http_code}" https://localhost/api/admin/dashboard | grep -q 401
           curl -sSkI https://localhost/ | grep -qi "strict-transport-security"
+      - name: Mail server accepts mail from the app and signs it with DKIM
+        run: |
+          docker compose exec -T mail queue-check.sh hold
+          docker compose exec -T api python -c "import smtplib; from email.message import EmailMessage; m = EmailMessage(); m['From'] = 'no-reply@localhost'; m['To'] = 'check@example.org'; m['Subject'] = 'CI'; m.set_content('hello'); s = smtplib.SMTP('mail', 25, timeout=20); s.send_message(m); s.quit()"
+          sleep 2
+          docker compose exec -T mail queue-check.sh signed
       - name: Logs if anything failed
         if: failure()
         run: docker compose logs --tail 120

@@ -92,18 +92,38 @@ if [ ! -f "$ENV" ]; then
   DOMAIN=$(ask "Address of the site" "prep.gyaanlytics.com")
   ADMIN_EMAIL=$(ask "Your email, for the first owner account")
   read -r -s -p "Password for that account (12+ characters, or three or more words): " ADMIN_PASSWORD; echo
-  echo "Email sending (from ZeptoMail or your provider's SMTP settings):"
-  SMTP_HOST=$(ask "  SMTP host" "smtp.zeptomail.in")
-  SMTP_PORT=$(ask "  SMTP port" "587")
-  SMTP_USER=$(ask "  SMTP username" "emailapikey")
-  read -r -s -p "  SMTP password: " SMTP_PASSWORD; echo
-  MAIL_FROM=$(ask "  Send emails from" "Gyaanlytics <no-reply@gyaanlytics.com>")
+  echo
+  echo "Email: 1) this server sends it (self-hosted)   2) a provider's SMTP"
+  MAILMODE=$(ask "Choose 1 or 2" "1")
+  RELAY=""; RELAY_USER=""; RELAY_PASSWORD=""
+  if [ "$MAILMODE" = 1 ]; then
+    SMTP_HOST=mail; SMTP_PORT=25; SMTP_SECURITY=none; SMTP_USER=""; SMTP_PASSWORD=""
+    MAIL_FROM=$(ask "  Send emails from" "Gyaanlytics <no-reply@$DOMAIN>")
+    if timeout 6 bash -c "</dev/tcp/gmail-smtp-in.l.google.com/25" 2>/dev/null; then
+      echo "  Outgoing port 25 is open, so this server can deliver mail directly."
+    else
+      echo "  Outgoing port 25 is BLOCKED here, so mail can't be delivered directly."
+      echo "  Ask your VPS provider to unblock it (then run this again), or relay through a mailbox you already have."
+      if [ "$(ask '  Relay through another SMTP server for now? (y/n)' y)" = y ]; then
+        RELAY=$(ask "  Relay host and port, in brackets" "[smtp.zoho.in]:587")
+        RELAY_USER=$(ask "  Relay username")
+        read -r -s -p "  Relay password: " RELAY_PASSWORD; echo
+      fi
+    fi
+  else
+    SMTP_HOST=$(ask "  SMTP host" "smtp.zeptomail.in")
+    SMTP_PORT=$(ask "  SMTP port" "587")
+    SMTP_SECURITY=$(ask "  Security: starttls (port 587) or ssl (port 465)" "starttls")
+    SMTP_USER=$(ask "  SMTP username")
+    read -r -s -p "  SMTP password: " SMTP_PASSWORD; echo
+    MAIL_FROM=$(ask "  Send emails from" "Gyaanlytics <no-reply@gyaanlytics.com>")
+  fi
   sed -e "s|^DOMAIN=.*|DOMAIN=$DOMAIN|" \
       -e "s|^SECRET_KEY=.*|SECRET_KEY=$(openssl rand -hex 32)|" \
       -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" \
       -e "s|^QDRANT_API_KEY=.*|QDRANT_API_KEY=$(openssl rand -hex 24)|" \
       -e "s|^SMTP_HOST=.*|SMTP_HOST=$SMTP_HOST|" -e "s|^SMTP_PORT=.*|SMTP_PORT=$SMTP_PORT|" \
-      -e "s|^SMTP_USER=.*|SMTP_USER=$SMTP_USER|" \
+      -e "s|^SMTP_USER=.*|SMTP_USER=$SMTP_USER|" -e "s|^SMTP_SECURITY=.*|SMTP_SECURITY=$SMTP_SECURITY|" \
       -e "s|^MAIL_FROM=.*|MAIL_FROM=$MAIL_FROM|" -e "s|^ADMIN_EMAIL=.*|ADMIN_EMAIL=$ADMIN_EMAIL|" \
       "$APP_DIR/.env.example" > "$ENV"
   # Values that may contain | or & are written separately, so sed can't mangle them.
@@ -114,6 +134,11 @@ lines = open(path).read().splitlines()
 out = [f"SMTP_PASSWORD={smtp}" if l.startswith("SMTP_PASSWORD=") else f"ADMIN_PASSWORD={admin}" if l.startswith("ADMIN_PASSWORD=") else l for l in lines]
 open(path, "w").write("\n".join(out) + "\n")
 PY
+  if [ "$MAILMODE" = 1 ]; then
+    { echo; echo "# Built-in mail server"; echo "COMPOSE_PROFILES=mail"; echo "MAIL_DOMAIN=$DOMAIN"; echo "MAIL_HOSTNAME=$DOMAIN"
+      [ -n "$RELAY" ] && { echo "RELAY_HOST=$RELAY"; echo "RELAY_USER=$RELAY_USER"; }; } >> "$ENV"
+    [ -n "$RELAY" ] && python3 -c "import sys; open(sys.argv[1],'a').write('RELAY_PASSWORD='+sys.argv[2]+'\n')" "$ENV" "$RELAY_PASSWORD"
+  fi
   chown "$APP_USER:$APP_USER" "$ENV"
   chmod 600 "$ENV"
   echo "Saved $ENV (readable only by $APP_USER). Keep a copy of SECRET_KEY somewhere safe: without it, saved API keys can't be read."
@@ -154,10 +179,17 @@ cat > /etc/cron.d/gyaanlytics <<CRON
 CRON
 chmod +x "$APP_DIR"/deploy/*.sh
 
+if grep -q '^COMPOSE_PROFILES=.*mail' "$ENV"; then
+  say "Email DNS records"
+  sudo -u "$APP_USER" "$APP_DIR/deploy/mail-dns.sh" || true
+  echo "Add the TODO records, then run $APP_DIR/deploy/mail-dns.sh again until everything says OK."
+fi
+
 say "Done. https://$DOMAIN is live."
 cat <<NEXT
 Next, in this order (docs/DEPLOY.md has the details):
   1. Log in as $ADMIN_EMAIL, turn on two-step login in Settings, then log in again.
+     Learners' sign-up and password emails need the email DNS records above to be in place.
   2. Administration > Settings: business name, address, GSTIN, support email.
   3. Administration > AI models: connect DeepInfra and Together AI, make DeepInfra the default.
   4. Administration > Payments: Razorpay live keys and webhook, then a real Rs 1 test.

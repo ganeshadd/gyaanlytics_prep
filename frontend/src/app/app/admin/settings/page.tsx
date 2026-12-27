@@ -8,7 +8,7 @@ type S = Site & { reminder_message: string; business_state: string; sac_code: st
 const Group = ({ title, lead, children }: { title: string; lead: string; children: ReactNode }) => <section className="grid grid-cols-1 gap-x-12 gap-y-4 border-t border-rule py-8 lg:grid-cols-[17rem_minmax(0,40rem)]"><div><h2>{title}</h2><p className="mt-1 text-base text-soft">{lead}</p></div><div className="space-y-5">{children}</div></section>;
 
 export default function SettingsPage() {
-  const s = useApi<S>("/admin/settings"), { busy, run } = useAction(), [f, setF] = useState<S | null>(null), [days, setDays] = useState("");
+  const s = useApi<S>("/admin/settings"), { busy, run } = useAction(), [f, setF] = useState<S | null>(null), [days, setDays] = useState(""), [sent, setSent] = useState("");
   const load = (d: S) => { setF(d); setDays(d.reminder_days.join(", ")); };
   useEffect(() => { if (s.data && !f) load(s.data); }, [s.data, f]);
   const set = (k: keyof S) => (e: { target: { value: string } }) => setF({ ...f!, [k]: e.target.value });
@@ -41,5 +41,9 @@ export default function SettingsPage() {
         <Field label="Refund policy" hint="Shown in the terms of use.">{(p) => <textarea {...p} maxLength={2000} rows={5} className="field" value={f.refund_policy} onChange={set("refund_policy")} />}</Field>
         {(!f.refund_policy || !f.grievance_officer) && <Notice tone="warn">The {[!f.refund_policy && "refund policy", !f.grievance_officer && "grievance officer"].filter(Boolean).join(" and ")} must be filled in before launch.</Notice>}
       </Group>
-      <div className="border-t border-rule py-6"><Button type="submit" busy={busy === "save"}>Save settings</Button></div></form>}</Load></>;
+      <div className="border-t border-rule py-6"><Button type="submit" busy={busy === "save"}>Save settings</Button></div></form>}</Load>
+    <section className="grid grid-cols-1 gap-x-12 gap-y-4 border-t border-rule py-8 lg:grid-cols-[17rem_minmax(0,40rem)]"><div><h2>Email</h2><p className="mt-1 text-base text-soft">Sign-up, password, receipt and reminder emails. The mail server is set on the server, in .env.</p></div>
+      <div className="space-y-3"><p>Send a message to your own address now, to check that email works and lands in the inbox, not spam.</p>
+        <Button kind="plain" busy={busy === "mail"} onClick={() => run("mail", async () => { const r = await api<{ to: string }>("/admin/settings/test-email", { method: "POST" }); setSent(r.to); })}>Send a test email</Button>
+        {sent && <Notice tone="good">Sent to {sent}. If it isn&apos;t in your inbox within a minute, check spam, then the mail setup in docs/EMAIL.md.</Notice>}</div></section></>;
 }

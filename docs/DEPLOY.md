@@ -8,7 +8,7 @@ About two hours the first time, most of it waiting for DNS and email verificatio
 |---|---|---|
 | Server | Your VPS: Ubuntu 22.04/24.04 or Debian 12, 4 vCPU, 8 GB RAM, 80 GB SSD | Its IP address and root SSH access |
 | DNS | Wherever gyaanlytics.com is managed | Permission to add records |
-| Email | zeptomail.zoho.in (or .com). The first 10,000 emails are free | SMTP host, port, username and password |
+| Email | Your own server: the built-in mail server (docs/EMAIL.md) | Outgoing port 25 open, and reverse DNS (PTR) for your IP. Ask your VPS provider |
 | AI | deepinfra.com and together.ai, with a little prepaid credit in each | One API key each |
 | Payments | dashboard.razorpay.com, live mode, KYC done | Key ID, Key Secret, and a webhook secret you choose |
 | Code | A private GitHub repo with the code in it | Its name, such as ganeshadd/gyaanlytics |
@@ -16,9 +16,8 @@ About two hours the first time, most of it waiting for DNS and email verificatio
 ## 1. DNS
 
 1. In the DNS for gyaanlytics.com, add an **A record**: name `prep`, value your server's IP, TTL 300.
-2. In ZeptoMail, add the domain `gyaanlytics.com` and copy the records it shows into your DNS: a **TXT** record for SPF, and a TXT or CNAME record for DKIM. Wait until ZeptoMail shows the domain as verified.
-3. Add a DMARC record if there isn't one: TXT, name `_dmarc`, value `v=DMARC1; p=none; rua=mailto:you@gyaanlytics.com`.
-4. In ZeptoMail, open **Mail Agents > SMTP** and note the host, port, username and password.
+2. Ask your VPS provider to set **reverse DNS (PTR)** for the server IP to `prep.gyaanlytics.com`, and to unblock **outgoing port 25** if it's blocked.
+3. The mail records (SPF, DKIM, DMARC) come after the server is set up, because the DKIM key is created there. The setup script prints them.
 
 ## 2. Server
 
@@ -37,10 +36,12 @@ The script does the following:
 4. Opens only ports 22, 80 and 443, and turns on fail2ban.
 5. Offers to turn off SSH password logins. Say yes only once you log in with an SSH key.
 6. Creates a `gyaan` user and gives you a **deploy key** to add in GitHub (Settings > Deploy keys, read only).
-7. Asks for the site address, your owner email and password, and the SMTP details, and generates every other secret.
-8. Checks DNS, starts the app, waits for HTTPS, and schedules nightly backups.
+7. Asks for the site address and your owner email and password, sets up self-hosted email (and tests port 25), and generates every other secret.
+8. Checks DNS, starts the app, waits for HTTPS, schedules nightly backups, and prints the email DNS records to add.
 
 Keep a copy of `SECRET_KEY` from `/opt/gyaanlytics/.env` in your password manager. Without it, the encrypted API keys saved in the app can't be read.
+
+Add the email records it prints, then run `/opt/gyaanlytics/deploy/mail-dns.sh` until every line says OK. docs/EMAIL.md explains each record.
 
 ## 3. First login and settings
 
@@ -62,6 +63,7 @@ Keep a copy of `SECRET_KEY` from `/opt/gyaanlytics/.env` in your password manage
 
 Use a normal email address, not the owner's:
 
+- [ ] Administration > Settings > Send a test email arrives in the inbox, and Gmail's "Show original" says SPF, DKIM and DMARC **PASS**. mail-tester.com scores 9/10 or better.
 - [ ] Sign up, and the verification email arrives within a minute and isn't in spam.
 - [ ] Chat with an assistant and get a real answer, not demo text.
 - [ ] Upload a PDF and ask about it, and the answer cites it.
@@ -93,6 +95,6 @@ Use a normal email address, not the owner's:
 | Site doesn't load | `cd /opt/gyaanlytics && docker compose ps`, then `docker compose logs --tail 80 caddy api` |
 | "Unsafe production configuration" in the logs | The message names the missing setting in `.env` |
 | No HTTPS certificate | The DNS A record must point at this server, and ports 80 and 443 must be open |
-| Emails not arriving | ZeptoMail's logs, and `docker compose logs worker`. The app retries failed emails for about 9 hours |
+| Emails not arriving | `docker compose logs mail` (look for `status=`), `docker compose exec mail mailq`, and `deploy/mail-dns.sh`. See docs/EMAIL.md |
 | Payments not activating | Administration > Payments shows when Razorpay last sent a message. Missed ones are picked up within a few minutes |
 | AI not answering | Administration > AI models shows the reason next to each model |

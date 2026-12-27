@@ -4,6 +4,7 @@ import smtplib
 import ssl
 from datetime import timedelta
 from email.message import EmailMessage
+from email.utils import formatdate, make_msgid, parseaddr
 
 from sqlalchemy import select
 
@@ -33,12 +34,35 @@ def _deliver(to, subject, body, link):
     s = get_settings()
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = s.mail_from, to, subject
+    # Inboxes distrust mail without these, so they're always set here rather than left to the mail server.
+    msg["Date"] = formatdate(localtime=True)
+    msg["Message-ID"] = make_msgid(domain=parseaddr(s.mail_from)[1].rpartition("@")[2] or None)
+    msg["Auto-Submitted"] = "auto-generated"  # stops out-of-office replies
     msg.set_content(body + (f"\n\n{link}" if link else "") + "\n\nGyaanlytics AI")
-    with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=20) as server:
-        server.starttls(context=ssl.create_default_context())
+    connect = smtplib.SMTP_SSL if s.smtp_security == "ssl" else smtplib.SMTP
+    extra = {"context": ssl.create_default_context()} if s.smtp_security == "ssl" else {}
+    with connect(s.smtp_host, s.smtp_port, timeout=20, **extra) as server:
+        if s.smtp_security == "starttls":
+            server.starttls(context=ssl.create_default_context())
         if s.smtp_user:
             server.login(s.smtp_user, s.smtp_password)
         server.send_message(msg)
+
+
+def send_now(to: str, subject: str, body: str) -> str:
+    """Sends straight away, for the admin's test button. Returns "" or what went wrong, without secrets."""
+    if not get_settings().smtp_host:
+        send_mail(to, subject, body)
+        return ""
+    try:
+        _deliver(to, subject, body, "")
+        return ""
+    except smtplib.SMTPAuthenticationError:
+        return "The mail server refused the username or password."
+    except smtplib.SMTPRecipientsRefused:
+        return "The mail server refused the address."
+    except (OSError, smtplib.SMTPException) as e:
+        return f"Couldn't send: {type(e).__name__}. Check SMTP_HOST, SMTP_PORT and SMTP_SECURITY, and that the mail service is running."
 
 
 def flush_outbox(limit: int = 30) -> int:

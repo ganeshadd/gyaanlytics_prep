@@ -27,6 +27,8 @@
 | Learners' contact details reaching the AI provider | Name, email, phone, city, links and project links are removed before any resume text is sent, including uploaded resumes, which are stripped on this server first | Yes |
 | The AI inventing skills or results on a resume | Titles, employers and dates always come from the profile. Skills are only reordered. Job-description keywords and figures the profile doesn't contain are flagged, and don't count towards the match score | Yes |
 | Instructions hidden in a job description | Treated as data in a tagged block; output must be a JSON object in a fixed shape; it can't add jobs; the leak guard checks for the builder's instructions | Yes |
+| The mail server being used to send spam | It publishes no port and accepts mail only from the app's private Docker networks. It never delivers locally, and every message is DKIM-signed | CI checks signing |
+| Mail sent unencrypted across the internet | `SMTP_SECURITY=none` is refused unless the host is the built-in `mail` service. To other servers, mail is encrypted whenever the receiver supports it, and always encrypted through `RELAY_HOST` | Yes |
 | Someone reaching the GPU server | Ollama sits behind a bearer token and a firewall that allows only the application server | Configuration supplied, not testable here |
 | Development shortcuts left on | Production refuses to start | Yes |
 

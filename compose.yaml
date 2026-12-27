@@ -68,7 +68,23 @@ services:
     environment: { QDRANT__SERVICE__API_KEY: "${QDRANT_API_KEY:?set it in .env}" }
     volumes: [vectors:/qdrant/storage]
     networks: [inside]
+  # Optional send-only mail server. Switch it on with COMPOSE_PROFILES=mail in .env (deploy/setup-server.sh asks).
+  # No port is published: only the app's containers can reach it, so it can't be abused as a relay.
+  mail:
+    <<: *harden
+    profiles: ["mail"]
+    build: ./deploy/mail
+    hostname: mail
+    environment:
+      MAIL_DOMAIN: "${MAIL_DOMAIN:-${DOMAIN}}"
+      MAIL_HOSTNAME: "${MAIL_HOSTNAME:-${DOMAIN}}"
+      DKIM_SELECTOR: "${DKIM_SELECTOR:-gyaan}"
+      RELAY_HOST: "${RELAY_HOST:-}"
+      RELAY_USER: "${RELAY_USER:-}"
+      RELAY_PASSWORD: "${RELAY_PASSWORD:-}"
+    volumes: [dkim:/etc/opendkim/keys, mailqueue:/var/spool/postfix]
+    networks: [inside, outside]
 networks:
   inside: { internal: true }  # databases have no route to the internet
   outside: {}
-volumes: { db: , files: , vectors: , certs: }
+volumes: { db: , files: , vectors: , certs: , dkim: , mailqueue: }

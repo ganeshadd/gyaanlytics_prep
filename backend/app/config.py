@@ -60,6 +60,7 @@ class Settings(BaseSettings):
     smtp_port: int = 587
     smtp_user: str = ""
     smtp_password: str = ""
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"  # none: only for the built-in mail service on the private network
     mail_from: str = "Gyaanlytics AI <no-reply@localhost>"
 
     # First administrator, created by `python -m app.seed`
@@ -91,6 +92,8 @@ class Settings(BaseSettings):
             problems.append("PUBLIC_URL must use https")
         if not self.smtp_host:
             problems.append("SMTP_HOST must be set, or nobody can verify an email address")
+        if self.smtp_security == "none" and "." in self.smtp_host:
+            problems.append("SMTP_SECURITY=none is only allowed for the built-in mail service (SMTP_HOST=mail), never across the internet")
         if not self.admin_require_2fa:
             problems.append("ADMIN_REQUIRE_2FA must be true")
         if problems:

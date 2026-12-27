@@ -396,6 +396,20 @@ def edit_plan(plan_id: str, body: PlanIn, request: Request, user: User = Depends
     return {"ok": True}
 
 
+@router.post("/settings/test-email")
+def test_email(request: Request, user: User = Depends(owner_admin), db: Session = Depends(get_db)):
+    """Sends a message to the owner now, so mail setup problems show up here instead of at a learner's sign-up."""
+    from .. import store
+    from ..mailer import send_now
+    store.limit("test-email", user.id, 10, 3600)
+    problem = send_now(user.email, "Test email from Gyaanlytics", "If you can read this, email sending works. Check it arrived in the inbox, not spam.")
+    audit(db, request, user, "settings.test_email", "settings", "mail", ok=not problem)
+    db.commit()
+    if problem:
+        raise AppError(502, "mail_failed", problem)
+    return {"ok": True, "to": user.email}
+
+
 # ---------- Business settings ----------
 @router.get("/settings")
 def read_settings(user: User = Depends(owner_admin)):
