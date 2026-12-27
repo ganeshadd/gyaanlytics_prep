@@ -1,0 +1,9 @@
+.env
+*.part
+node_modules
+.next
+__pycache__
+.last-deployed
+*.tsbuildinfo
+backend/data/
+.pytest_cache/

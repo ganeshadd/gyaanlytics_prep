@@ -1,0 +1,74 @@
+# Production, on the application server:  docker compose up -d --build
+# Copy .env.example to .env first. The API refuses to start if a setting is unsafe.
+name: gyaanlytics
+x-harden: &harden
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+x-api: &api
+  <<: *harden
+  build: ./backend
+  env_file: .env
+  environment:
+    ENV: production
+    DATABASE_URL: postgresql+psycopg://gyaan:${POSTGRES_PASSWORD:?set it in .env}@postgres:5432/gyaan
+    REDIS_URL: redis://redis:6379/0
+    QDRANT_URL: http://qdrant:6333
+    STORAGE_PATH: /data/files
+    PUBLIC_URL: https://${DOMAIN:?set it in .env}
+    INFERENCE_ENGINE: ${INFERENCE_ENGINE:-hosted}
+    PAYMENTS: razorpay
+    ADMIN_REQUIRE_2FA: "true"
+    TRUST_PROXY_HEADER: "true"
+  cap_drop: [ALL]
+  volumes: [files:/data/files]
+  networks: [inside, outside]
+services:
+  caddy:
+    <<: *harden
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    environment: { DOMAIN: "${DOMAIN}" }
+    volumes: ["./deploy/Caddyfile:/etc/caddy/Caddyfile:ro", "certs:/data"]
+    networks: [inside, outside]
+    depends_on: [web, api]
+  web:
+    <<: *harden
+    build: ./frontend
+    cap_drop: [ALL]
+    networks: [inside]
+  migrate:
+    <<: *api
+    restart: "no"
+    command: sh -c "alembic upgrade head && python -m app.seed"
+    depends_on: { postgres: { condition: service_healthy } }
+  api:
+    <<: *api
+    healthcheck: { test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)"], interval: 30s, retries: 3, start_period: 20s }
+    depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_started }, qdrant: { condition: service_started } }
+  worker:
+    <<: *api
+    command: python -m app.worker
+    depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_started }, qdrant: { condition: service_started } }
+  postgres:
+    <<: *harden
+    image: postgres:17
+    environment: { POSTGRES_USER: gyaan, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", POSTGRES_DB: gyaan }
+    volumes: [db:/var/lib/postgresql/data]
+    networks: [inside]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U gyaan"], interval: 5s, retries: 20 }
+  redis:
+    <<: *harden
+    image: redis:7
+    command: redis-server --save "" --maxmemory 256mb --maxmemory-policy noeviction
+    networks: [inside]
+  qdrant:
+    <<: *harden
+    image: qdrant/qdrant:v1.20.3  # pinned; upgrade one minor version at a time, after a backup
+    environment: { QDRANT__SERVICE__API_KEY: "${QDRANT_API_KEY:?set it in .env}" }
+    volumes: [vectors:/qdrant/storage]
+    networks: [inside]
+networks:
+  inside: { internal: true }  # databases have no route to the internet
+  outside: {}
+volumes: { db: , files: , vectors: , certs: }

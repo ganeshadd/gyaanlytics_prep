@@ -1,0 +1,45 @@
+# Try the whole app on one computer, with scripted replies and test payments:
+#   docker compose -f compose.demo.yaml up --build
+# Then open http://localhost:3100. Emails appear at http://localhost:3100/dev-mail
+# To use another port, set WEB_PORT first, for example WEB_PORT=3200
+name: gyaanlytics-demo
+x-api: &api
+  build: ./backend
+  environment: &env
+    ENV: development
+    DATABASE_URL: postgresql+psycopg://gyaan:gyaan@postgres:5432/gyaan
+    REDIS_URL: redis://redis:6379/0
+    QDRANT_URL: http://qdrant:6333
+    STORAGE_PATH: /data/files
+    PUBLIC_URL: http://localhost:${WEB_PORT:-3100}  # the app accepts requests only from this address
+    INFERENCE_ENGINE: ${INFERENCE_ENGINE:-demo}
+    OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+    ADMIN_EMAIL: admin@gyaan.test
+    ADMIN_PASSWORD: marigold kettle river
+  extra_hosts: ["host.docker.internal:host-gateway"]
+  volumes: [files:/data/files]
+services:
+  postgres:
+    image: postgres:17
+    environment: { POSTGRES_USER: gyaan, POSTGRES_PASSWORD: gyaan, POSTGRES_DB: gyaan }
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U gyaan"], interval: 3s, retries: 20 }
+  redis: { image: redis:7 }
+  qdrant: { image: "qdrant/qdrant:latest", volumes: [vectors:/qdrant/storage] }
+  migrate:
+    <<: *api
+    command: sh -c "alembic upgrade head && python -m app.seed"
+    depends_on: { postgres: { condition: service_healthy } }
+  api:
+    <<: *api
+    depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_started }, qdrant: { condition: service_started } }
+  worker:
+    <<: *api
+    command: python -m app.worker
+    depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_started }, qdrant: { condition: service_started } }
+  web:
+    build: ./frontend
+    environment: { DEV_MAILBOX: "1" }
+    ports: ["127.0.0.1:${WEB_PORT:-3100}:3000"]
+    depends_on: [api]
+volumes: { db: , files: , vectors: }

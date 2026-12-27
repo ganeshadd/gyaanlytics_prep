@@ -1,0 +1,37 @@
+# GPU server: Ollama behind a token, reachable only from the application server.
+#   1. Install the NVIDIA driver and the NVIDIA Container Toolkit.
+#   2. Copy .env.example to .env here and set OLLAMA_API_KEY (openssl rand -hex 32) and APP_SERVER_IP.
+#   3. docker compose up -d, then: docker compose exec ollama ollama pull qwen3.5:9b  (and qwen3.5:4b, nomic-embed-text)
+#   4. Put the same OLLAMA_API_KEY in the application server's .env, with OLLAMA_URL=http://<this server's private IP>:11434
+name: gyaanlytics-gpu
+services:
+  ollama:
+    image: ollama/ollama:latest  # pin to the version you benchmarked before launch
+    restart: unless-stopped
+    environment:
+      OLLAMA_NUM_PARALLEL: "${OLLAMA_NUM_PARALLEL:-4}"   # set from scripts/benchmark.py, and match MAX_CONCURRENT_GENERATIONS
+      OLLAMA_MAX_LOADED_MODELS: "3"                       # main model, backup model, embeddings
+      OLLAMA_KEEP_ALIVE: "24h"
+      OLLAMA_FLASH_ATTENTION: "1"
+      OLLAMA_KV_CACHE_TYPE: "q8_0"                        # roughly halves memory per conversation
+    volumes: [models:/root/.ollama]
+    deploy: { resources: { reservations: { devices: [{ driver: nvidia, count: all, capabilities: [gpu] }] } } }
+    networks: [inside]
+  metrics:
+    image: python:3.13-slim
+    restart: unless-stopped
+    command: python /srv/gpu_metrics.py
+    volumes: ["../gpu_metrics.py:/srv/gpu_metrics.py:ro"]
+    deploy: { resources: { reservations: { devices: [{ driver: nvidia, count: all, capabilities: [gpu, utility] }] } } }
+    networks: [inside]
+  gate:
+    image: caddy:2
+    restart: unless-stopped
+    environment: { OLLAMA_API_KEY: "${OLLAMA_API_KEY:?set it in .env}" }
+    ports: ["${PRIVATE_IP:-0.0.0.0}:11434:11434", "${PRIVATE_IP:-0.0.0.0}:11500:11500"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro"]
+    networks: [inside, outside]
+networks:
+  inside: { internal: true }
+  outside: {}
+volumes: { models: }

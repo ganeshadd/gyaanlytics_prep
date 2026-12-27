@@ -1,0 +1,23 @@
+{$DOMAIN} {
+	encode zstd gzip {
+		match header Content-Type text/html*
+		match header Content-Type text/css*
+		match header Content-Type *javascript*
+		match header Content-Type application/json*
+	}
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	header -Server
+
+	handle_path /api/* {
+		request_body {
+			max_size 22MB
+		}
+		reverse_proxy api:8000 {
+			header_up X-Real-IP {remote_host}
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

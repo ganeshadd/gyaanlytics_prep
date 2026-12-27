@@ -1,0 +1,151 @@
+@import "tailwindcss";
+@import "@fontsource-variable/anek-latin/standard.css";
+@import "@fontsource-variable/anek-devanagari/standard.css";
+@import "@fontsource-variable/jetbrains-mono/index.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* An Indian exercise book: white page, pale blue rules, a pink margin line, fountain-pen ink. */
+:root {
+  --page: #ffffff;
+  --desk: #edf2f9;
+  --ink: #17204f;
+  --soft: #55608a;
+  --rule: #d2dcec;
+  --edge: #7f8cb3;
+  --margin: #ec6f8b;
+  --pen: #2a37a8;
+  --pen-ink: #ffffff;
+  --pen-wash: #e6eafa;
+  --tick: #1a7548;
+  --tick-wash: #e3f3ea;
+  --wrong: #b9223b;
+  --wrong-wash: #fcebee;
+  --warn: #8a5a00;
+  --warn-wash: #fdf1d3;
+  --label: #fffdf6;
+  --label-ink: #17204f;
+  color-scheme: light;
+}
+/* After school: the blackboard. */
+[data-theme="dark"] {
+  --page: #1b2a26;
+  --desk: #14201d;
+  --ink: #eef4ef;
+  --soft: #a9bdb4;
+  --rule: #34483f;
+  --edge: #6c877b;
+  --margin: #d9728a;
+  --pen: #f6d472;
+  --pen-ink: #20240f;
+  --pen-wash: #32402f;
+  --tick: #86d6a6;
+  --tick-wash: #213d2f;
+  --wrong: #ff9dab;
+  --wrong-wash: #43272c;
+  --warn: #f6d472;
+  --warn-wash: #3a3820;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-desk: var(--desk);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-rule: var(--rule);
+  --color-edge: var(--edge);
+  --color-margin: var(--margin);
+  --color-pen: var(--pen);
+  --color-pen-ink: var(--pen-ink);
+  --color-pen-wash: var(--pen-wash);
+  --color-tick: var(--tick);
+  --color-tick-wash: var(--tick-wash);
+  --color-wrong: var(--wrong);
+  --color-wrong-wash: var(--wrong-wash);
+  --color-warn: var(--warn);
+  --color-warn-wash: var(--warn-wash);
+  --color-label: var(--label);
+  --color-label-ink: var(--label-ink);
+  --font-sans: "Anek Latin Variable", "Anek Devanagari Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --radius-sm: 3px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; scrollbar-color: var(--edge) transparent; }
+  body { background: var(--page); color: var(--ink); font-family: var(--font-sans); font-size: 1.0625rem; line-height: 1.55; }
+  h1, h2, h3 { font-stretch: 112%; font-weight: 650; line-height: 1.15; letter-spacing: -0.012em; text-wrap: balance; }
+  h1 { font-size: 1.875rem; }
+  h2 { font-size: 1.3125rem; }
+  h3 { font-size: 1.125rem; line-height: 1.3; }
+  button, [role="button"], summary, select { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--pen); outline-offset: 2px; border-radius: 3px; }
+  ::selection { background: var(--margin); color: #1a1030; }
+  ::placeholder { color: var(--soft); opacity: 1; }
+}
+
+@layer components {
+  .field { width: 100%; background: var(--page); border: 1px solid var(--edge); border-radius: var(--radius-md); padding: 0.55rem 0.75rem; min-height: 2.75rem; color: var(--ink); }
+  .field:focus { outline: 2px solid var(--pen); outline-offset: 0; border-color: var(--pen); }
+  .field[aria-invalid="true"] { border-color: var(--wrong); }
+
+  /* Ruled paper. Text inside sits on the 2rem lines. */
+  .ruled { background-image: linear-gradient(to bottom, transparent calc(100% - 1px), var(--rule) calc(100% - 1px)); background-size: 100% 2rem; line-height: 2rem; }
+
+  .prose > * + * { margin-top: 0.85em; }
+  .prose h1, .prose h2, .prose h3 { font-size: 1.15rem; margin-top: 1.4em; }
+  .prose ul { list-style: disc; padding-left: 1.35em; }
+  .prose ol { list-style: decimal; padding-left: 1.5em; }
+  .prose li + li { margin-top: 0.3em; }
+  .prose li::marker { color: var(--soft); }
+  .prose a { color: var(--pen); text-decoration: underline; text-underline-offset: 3px; }
+  .prose strong { font-weight: 680; }
+  .prose blockquote { border-left: 3px solid var(--rule); padding-left: 1rem; }
+  .prose :not(pre) > code { font-family: var(--font-mono); font-size: 0.86em; background: var(--desk); border-radius: 3px; padding: 0.1em 0.35em; overflow-wrap: anywhere; }
+  .prose table { border-collapse: collapse; min-width: 60%; font-size: 1rem; }
+  .prose th, .prose td { border-bottom: 1px solid var(--rule); padding: 0.45rem 1.1rem 0.45rem 0; text-align: left; vertical-align: top; }
+  .prose th { font-weight: 650; border-bottom-color: var(--edge); }
+  .prose hr { border-color: var(--rule); }
+}
+
+.code { font-family: var(--font-mono); font-size: 0.875rem; line-height: 1.65; }
+.code .hljs-comment { color: var(--soft); font-style: italic; }
+.code .hljs-keyword, .code .hljs-built_in, .code .hljs-literal { color: var(--pen); font-weight: 600; }
+.code .hljs-string, .code .hljs-regexp { color: var(--tick); }
+.code .hljs-number, .code .hljs-meta, .code .hljs-title { color: var(--wrong); }
+
+/* ---------- Exercise books ---------- */
+.book { position: relative; container-type: inline-size; aspect-ratio: 3 / 4; border-radius: 2px 5px 5px 2px; overflow: hidden; isolation: isolate;
+  box-shadow: inset 0.35rem 0 0 rgb(0 0 0 / 0.22), inset 0.42rem 0 0 rgb(255 255 255 / 0.14), 2px 3px 0 -1px var(--page), 3px 4px 0 -1px var(--edge); }
+.book-label { background: var(--label); color: var(--label-ink); box-shadow: 0 0 0 3px var(--label), 0 0 0 4px currentColor; border-radius: 1px; }
+.book-indigo { background: #2a37a8; color: #8d99ee; }
+.book-marigold { background: #eda315; color: #a86400; }
+.book-bottle { background: #165a43; color: #5fae8f; }
+.book-teal { background: #11798a; color: #74c8d5; }
+.book-brick { background: #b3402a; color: #f09a83; }
+.book-plum { background: #6b2c67; color: #c283bd; }
+.book-slate { background: #43516a; color: #96a6c2; }
+.book-rose { background: #c9365f; color: #f9a0b8; }
+[data-theme="dark"] .book { box-shadow: inset 0.35rem 0 0 rgb(0 0 0 / 0.25), inset 0.42rem 0 0 rgb(255 255 255 / 0.14); }
+
+@keyframes caret { 50% { opacity: 0; } }
+.caret::after { content: ""; display: inline-block; width: 0.5ch; height: 1.1em; margin-left: 2px; vertical-align: text-bottom; background: var(--pen); animation: caret 1s steps(1) infinite; }
+@keyframes turn { from { transform: perspective(1400px) rotateY(-24deg); opacity: 0.3; } }
+.turn { transform-origin: left center; animation: turn 0.38s cubic-bezier(0.2, 0.8, 0.2, 1); }
+dialog::backdrop { background: rgb(15 22 50 / 0.5); }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+@page { margin: 14mm; }
+@media print {
+  .no-print { display: none !important; }
+  .resume-layout { display: block !important; }
+  body:has(.resume-sheet) .mx-auto { padding: 0 !important; max-width: none !important; }
+  .resume-sheet { box-shadow: none !important; padding: 0 !important; max-width: none !important; font-size: 10.5pt !important; --tw-ring-shadow: 0 0 #0000 !important; }
+  body:has(.resume-sheet) { --page: #fff; }
+  body:has(.print-only) { color: #000; background: #fff; }
+  body:has(.print-only) :is(aside, nav, #main ~ *, div:has(> #main) > p) { display: none; }
+  body:has(.print-only) :is(.h-dvh, #main) { height: auto; overflow: visible; }
+}

@@ -1,0 +1,20 @@
+import type { Cover } from "./api";
+
+export const SAMPLES: { slug: string; name: string; subject: string; cover: Cover; about: string; ask: string; reply: string }[] = [
+  { slug: "sql-mentor", name: "SQL Mentor", subject: "SQL", cover: "teal", about: "Turn questions into queries, and understand each line of the result.", ask: "When do I use HAVING instead of WHERE?",
+    reply: "`WHERE` filters rows **before** they are grouped. `HAVING` filters groups **after**.\n\n```sql\nSELECT city, COUNT(*) AS orders\nFROM orders\nWHERE status = 'delivered'\nGROUP BY city\nHAVING COUNT(*) > 100;\n```" },
+  { slug: "python-mentor", name: "Python Programming Mentor", subject: "Python", cover: "bottle", about: "Get unstuck on Python code and learn to find the bug yourself next time.", ask: "Why does my list change when I edit its copy?",
+    reply: "Because `b = a` doesn't make a copy. Both names point to the **same list**.\n\n```python\nb = a.copy()\n```\n\nTo check this yourself next time, try `a is b`. If it prints `True`, you have one list with two names." },
+  { slug: "genai-tutor", name: "Generative AI Tutor", subject: "Generative AI", cover: "marigold", about: "Understand tokens, embeddings, context windows and how models are trained.", ask: "What is an embedding?",
+    reply: "A list of numbers that places a piece of text on a **map of meaning**.\n\nIn a kirana store, atta sits near rice and soap sits near shampoo. Nobody labels the distance, but things used together are close. Embeddings do this for text.\n\nQuick check: which pair sits closer, *bank loan* and *EMI*, or *bank loan* and *river bank*?" },
+  { slug: "prompt-coach", name: "Prompt Engineering Coach", subject: "Prompting", cover: "indigo", about: "Write prompts that work the first time, and find out why a weak one fails.", ask: "Review this prompt: “Write an email to my client.”",
+    reply: "It has a goal, but no facts. The model must guess **who** the client is, **what** happened and **what you want** next.\n\nStronger:\n\n> Tell Priya the dashboard will arrive on Friday, not Wednesday, because her sales data came late. Under 120 words. End by asking her to confirm the date." },
+  { slug: "analytics-coach", name: "Data Analytics Coach", subject: "Excel and Power BI", cover: "brick", about: "From a messy sheet to a clear answer, in Excel, Power BI or DAX.", ask: "Should I report the mean or the median salary?",
+    reply: "Look at both. Salaries of ₹4, ₹5, ₹5, ₹6 and ₹40 lakh have a mean of **₹12 lakh** and a median of **₹5 lakh**.\n\nOne large value pulled the mean far above what most people earn. The median is the fairer summary here." },
+  { slug: "agentic-mentor", name: "Agentic AI Mentor", subject: "AI agents", cover: "plum", about: "Design agents that use tools safely, and know when you don't need one.", ask: "Do I need an agent for invoice processing?",
+    reply: "Probably not. You can draw the steps in advance: read, check, match, post. That's a **workflow**. It's cheaper and easier to test.\n\nUse an agent when the next step depends on what the last one found. And ask a person before any payment goes out." },
+  { slug: "project-mentor", name: "FDE Project Mentor", subject: "Client projects", cover: "slate", about: "Plan, build and present a client-ready project.", ask: "How do I scope a document Q&A project for a hospital?",
+    reply: "Start smaller than the request. Pick **one document set** and **one group of users**, such as nurses looking up discharge policy.\n\nThen agree on 30 real questions with known answers. That list is your test, your demo and your definition of done." },
+  { slug: "interview-coach", name: "Interview Coach", subject: "Interviews", cover: "rose", about: "Practise technical interviews one question at a time, with honest feedback.", ask: "Start a SQL interview for a data analyst role.",
+    reply: "We'll go one question at a time.\n\n**Question 1.** A sales table has an order ID, customer ID, date and amount. How would you find customers who bought in January but not in February?\n\nTalk me through your approach first, then write the query." },
+];

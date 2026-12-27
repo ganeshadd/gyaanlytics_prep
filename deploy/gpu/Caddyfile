@@ -1,0 +1,13 @@
+# Every request must carry the token. Ollama itself has no login.
+:11434 {
+	@denied not header Authorization "Bearer {$OLLAMA_API_KEY}"
+	respond @denied "Unauthorized" 401
+	reverse_proxy ollama:11434 {
+		flush_interval -1
+	}
+}
+:11500 {
+	@denied not header Authorization "Bearer {$OLLAMA_API_KEY}"
+	respond @denied "Unauthorized" 401
+	reverse_proxy metrics:11500
+}
