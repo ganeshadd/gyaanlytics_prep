@@ -16,7 +16,7 @@ About two hours the first time, most of it waiting for DNS and email verificatio
 ## 1. DNS
 
 1. In the DNS for gyaanlytics.com, add an **A record**: name `prep`, value your server's IP, TTL 300.
-2. Ask your VPS provider to set **reverse DNS (PTR)** for the server IP to `prep.gyaanlytics.com`, and to unblock **outgoing port 25** if it's blocked.
+2. Only if you use the built-in mail server: ask your VPS provider to set **reverse DNS (PTR)** for the server IP to `prep.gyaanlytics.com`, and to unblock **outgoing port 25** if it's blocked.
 3. With the mailbox, your provider's SPF and DKIM records for gyaanlytics.com cover it; add DMARC if missing. With the built-in server, its records come after setup, because the DKIM key is created there; the setup script prints them.
 
 ## 2. Server
