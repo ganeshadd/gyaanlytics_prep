@@ -93,10 +93,23 @@ if [ ! -f "$ENV" ]; then
   ADMIN_EMAIL=$(ask "Your email, for the first owner account")
   read -r -s -p "Password for that account (12+ characters, or three or more words): " ADMIN_PASSWORD; echo
   echo
-  echo "Email: 1) this server sends it (self-hosted)   2) a provider's SMTP"
-  MAILMODE=$(ask "Choose 1 or 2" "1")
+  echo "Email: 1) a mailbox such as prep@gyaanlytics.com (recommended)   2) this server sends it (self-hosted)   3) another SMTP service"
+  echo "  You can change this later in Administration > Settings > Email sender."
+  MAILMODE=$(ask "Choose 1, 2 or 3" "1")
   RELAY=""; RELAY_USER=""; RELAY_PASSWORD=""
   if [ "$MAILMODE" = 1 ]; then
+    MAILBOX=$(ask "  Mailbox address" "prep@gyaanlytics.com")
+    echo "  Provider: z) Zoho India  Z) Zoho elsewhere  g) Google Workspace  m) Microsoft 365"
+    case "$(ask '  Choose' z)" in
+      Z) SMTP_HOST=smtp.zoho.com; SMTP_PORT=465; SMTP_SECURITY=ssl ;;
+      g) SMTP_HOST=smtp.gmail.com; SMTP_PORT=587; SMTP_SECURITY=starttls ;;
+      m) SMTP_HOST=smtp.office365.com; SMTP_PORT=587; SMTP_SECURITY=starttls ;;
+      *) SMTP_HOST=smtp.zoho.in; SMTP_PORT=465; SMTP_SECURITY=ssl ;;
+    esac
+    SMTP_USER=$MAILBOX
+    read -r -s -p "  App password for $MAILBOX (not the normal password): " SMTP_PASSWORD; echo
+    MAIL_FROM="$(ask '  Sender name' 'Gyaanlytics Prep') <$MAILBOX>"
+  elif [ "$MAILMODE" = 2 ]; then
     SMTP_HOST=mail; SMTP_PORT=25; SMTP_SECURITY=none; SMTP_USER=""; SMTP_PASSWORD=""
     MAIL_FROM=$(ask "  Send emails from" "Gyaanlytics <no-reply@$DOMAIN>")
     if timeout 6 bash -c "</dev/tcp/gmail-smtp-in.l.google.com/25" 2>/dev/null; then
@@ -134,7 +147,7 @@ lines = open(path).read().splitlines()
 out = [f"SMTP_PASSWORD={smtp}" if l.startswith("SMTP_PASSWORD=") else f"ADMIN_PASSWORD={admin}" if l.startswith("ADMIN_PASSWORD=") else l for l in lines]
 open(path, "w").write("\n".join(out) + "\n")
 PY
-  if [ "$MAILMODE" = 1 ]; then
+  if [ "$MAILMODE" = 2 ]; then
     { echo; echo "# Built-in mail server"; echo "COMPOSE_PROFILES=mail"; echo "MAIL_DOMAIN=$DOMAIN"; echo "MAIL_HOSTNAME=$DOMAIN"
       [ -n "$RELAY" ] && { echo "RELAY_HOST=$RELAY"; echo "RELAY_USER=$RELAY_USER"; }; } >> "$ENV"
     [ -n "$RELAY" ] && python3 -c "import sys; open(sys.argv[1],'a').write('RELAY_PASSWORD='+sys.argv[2]+'\n')" "$ENV" "$RELAY_PASSWORD"

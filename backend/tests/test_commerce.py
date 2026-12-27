@@ -231,7 +231,7 @@ def test_invoice_numbers_never_repeat_under_load(db):
 # ---------- email outbox ----------
 def test_emails_wait_in_the_outbox_and_are_retried(monkeypatch, db):
     from app import mailer
-    monkeypatch.setattr(mailer.get_settings(), "smtp_host", "smtp.example.com")
+    monkeypatch.setattr(__import__("app.config", fromlist=["x"]).get_settings(), "smtp_host", "smtp.example.com")
     mailer.send_mail("x@example.com", "Hello", "Body", "https://link")
     attempts = []
 

@@ -15,8 +15,25 @@ from ..deps import audit, owner_admin, platform_admin, staff
 from ..errors import AppError, not_found
 from ..guard import LeakGuard
 from ..inference import InferenceError, demo_active, engine, engine_label, model_health
-from ..models import (Assistant, AssistantVersion, AuditLog, Conversation, KnowledgeBase, LlmModel, Message, Organization,
-                      Payment, Plan, Report, Subscription, UsageRecord, User, Wallet, now)
+from ..mailcfg import MailIn as MailBody
+from ..models import (
+    Assistant,
+    AssistantVersion,
+    AuditLog,
+    Conversation,
+    KnowledgeBase,
+    LlmModel,
+    Message,
+    Organization,
+    Payment,
+    Plan,
+    Report,
+    Subscription,
+    UsageRecord,
+    User,
+    Wallet,
+    now,
+)
 from ..rag import index
 from ..security import prompt_canary
 from ..site import Site, forget, get_site, save_site
@@ -396,18 +413,65 @@ def edit_plan(plan_id: str, body: PlanIn, request: Request, user: User = Depends
     return {"ok": True}
 
 
-@router.post("/settings/test-email")
-def test_email(request: Request, user: User = Depends(owner_admin), db: Session = Depends(get_db)):
-    """Sends a message to the owner now, so mail setup problems show up here instead of at a learner's sign-up."""
-    from .. import store
+# ---------- Email sender ----------
+@router.get("/mail")
+def mail_settings(user: User = Depends(owner_admin)):
+    from .. import mailcfg
+    from ..site import private_row
+    server = mailcfg.Mail(settings.smtp_host, settings.smtp_port, settings.smtp_security, settings.smtp_user, settings.smtp_password, "", settings.mail_from, "", "server")
+    return {"current": mailcfg.public(mailcfg.current()), "saved": bool(private_row(mailcfg.KEY).get("host")),
+            "server": mailcfg.public(server), "presets": mailcfg.PRESETS}
+
+
+@router.put("/mail")
+def save_mail(body: MailBody, request: Request, user: User = Depends(owner_admin), db: Session = Depends(get_db)):
+    """Saves the sender. Test first: the outbox starts using it straight away."""
+    from .. import mailcfg
+    from ..site import forget
+    try:
+        mailcfg.save(db, body)
+    except ValueError as e:
+        raise AppError(422, "mail_settings", str(e))
+    audit(db, request, user, "settings.mail", "settings", "mail", host=body.host, port=body.port, security=body.security, username=body.username,
+          from_address=body.from_address, password_changed=bool(body.password))
+    db.commit()
+    forget()
+    return mailcfg.public(mailcfg.current())
+
+
+@router.delete("/mail")
+def reset_mail(request: Request, user: User = Depends(owner_admin), db: Session = Depends(get_db)):
+    """Goes back to the server's .env settings."""
+    from .. import mailcfg
+    from ..site import forget
+    mailcfg.reset(db)
+    audit(db, request, user, "settings.mail_reset", "settings", "mail")
+    db.commit()
+    forget()
+    return mailcfg.public(mailcfg.current())
+
+
+class MailTest(BaseModel):
+    settings: MailBody | None = None  # empty: test what's in use now
+    to: str = Field("", max_length=200)
+
+
+@router.post("/mail/test")
+def test_mail(body: MailTest, request: Request, user: User = Depends(owner_admin), db: Session = Depends(get_db)):
+    """Sends a message now, using the settings on screen before they're saved, so problems show up here and not at a learner's sign-up."""
+    from .. import mailcfg, store
     from ..mailer import send_now
-    store.limit("test-email", user.id, 10, 3600)
-    problem = send_now(user.email, "Test email from Gyaanlytics", "If you can read this, email sending works. Check it arrived in the inbox, not spam.")
-    audit(db, request, user, "settings.test_email", "settings", "mail", ok=not problem)
+    store.limit("test-email", user.id, 15, 3600)
+    to = body.to.strip() or user.email
+    if not mailcfg.ADDRESS.match(to):
+        raise AppError(422, "address", "Enter an email address to send the test to.")
+    cfg = mailcfg.resolve(body.settings) if body.settings else None
+    problem = send_now(to, "Test email from Gyaanlytics", "If you can read this, email sending works. Check it arrived in the inbox, not spam, and that the sender looks right.", cfg)
+    audit(db, request, user, "settings.test_email", "settings", "mail", ok=not problem, to=to)
     db.commit()
     if problem:
         raise AppError(502, "mail_failed", problem)
-    return {"ok": True, "to": user.email}
+    return {"ok": True, "to": to}
 
 
 # ---------- Business settings ----------

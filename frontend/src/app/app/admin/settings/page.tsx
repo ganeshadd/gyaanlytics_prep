@@ -7,8 +7,49 @@ import { STATES } from "@/lib/states";
 type S = Site & { reminder_message: string; business_state: string; sac_code: string; invoice_prefix: string };
 const Group = ({ title, lead, children }: { title: string; lead: string; children: ReactNode }) => <section className="grid grid-cols-1 gap-x-12 gap-y-4 border-t border-rule py-8 lg:grid-cols-[17rem_minmax(0,40rem)]"><div><h2>{title}</h2><p className="mt-1 text-base text-soft">{lead}</p></div><div className="space-y-5">{children}</div></section>;
 
+type MailCfg = { host: string; port: number; security: "starttls" | "ssl" | "none"; username: string; has_password: boolean; from_name: string; from_address: string; reply_to: string; source: "admin" | "server" };
+type Preset = { key: string; label: string; host: string; port: number; security: MailCfg["security"]; help: string };
+type MailData = { current: MailCfg; saved: boolean; server: MailCfg; presets: Preset[] };
+
+/** Who emails come from, and through which mail server. Test before saving: the outbox uses it at once. */
+function MailSettings() {
+  const d = useApi<MailData>("/admin/mail"), { busy, run } = useAction();
+  const [f, setF] = useState<(Omit<MailCfg, "has_password" | "source"> & { password: string }) | null>(null), [to, setTo] = useState(""), [tested, setTested] = useState("");
+  useEffect(() => { if (d.data && !f) { const { has_password, source, ...c } = d.data.current; setF(c.host ? { ...c, password: "" } : { ...c, host: "smtp.zoho.in", port: 465, security: "ssl", password: "" }); } }, [d.data, f]);
+  const preset = d.data?.presets.find((p) => p.host === f?.host);
+  const pick = (key: string) => { const p = d.data!.presets.find((x) => x.key === key); if (p) setF({ ...f!, host: p.host, port: p.port, security: p.security, ...(p.host === "mail" ? { username: "", password: "" } : {}) }); };
+  const set = (k: keyof NonNullable<typeof f>) => (e: { target: { value: string } }) => setF({ ...f!, [k]: k === "port" ? Number(e.target.value) : e.target.value });
+  const cur = d.data?.current, mailbox = f?.host !== "mail";
+  return <section className="grid grid-cols-1 gap-x-12 gap-y-4 border-t border-rule py-8 lg:grid-cols-[17rem_minmax(0,40rem)]">
+    <div><h2>Email sender</h2><p className="mt-1 text-base text-soft">The address sign-up, password, receipt and reminder emails come from, and the mail server that sends them.</p></div>
+    <Load of={d}>{f && cur && <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); run("savemail", async () => { await api("/admin/mail", { method: "PUT", body: f }); setF({ ...f, password: "" }); await d.mutate(); }, "Email sender saved"); }}>
+      <p className="rounded-md bg-desk p-3">Sending now as <b>{cur.from_name ? `${cur.from_name} <${cur.from_address}>` : cur.from_address || "nobody yet"}</b>{cur.host && <> through <span className="code">{cur.host}</span></>}{cur.source === "server" ? ", from the server's settings." : ", set here."}</p>
+      <Pick label="Mail server" value={d.data!.presets.find((p) => p.host === f.host)?.key ?? "other"} onChange={(e) => e.target.value === "other" ? setF({ ...f, host: "" }) : pick(e.target.value)}>
+        {d.data!.presets.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}<option value="other">Another mail server</option></Pick>
+      {preset && <p className="text-base text-soft">{preset.help}</p>}
+      {!preset && <div className="grid gap-4 sm:grid-cols-[1fr_7rem]"><Text label="SMTP server" required placeholder="smtp.example.com" value={f.host} onChange={set("host")} /><Text label="Port" type="number" required value={f.port} onChange={set("port")} /></div>}
+      {!preset && <Pick label="Security" value={f.security} onChange={set("security")}><option value="ssl">SSL (usually port 465)</option><option value="starttls">STARTTLS (usually port 587)</option></Pick>}
+      {mailbox && <div className="grid gap-4 sm:grid-cols-2">
+        <Text label="Username" required autoComplete="off" placeholder="prep@gyaanlytics.com" value={f.username} onChange={set("username")} hint="Usually the mailbox's full address." />
+        <Text label="Password or app password" type="password" autoComplete="new-password" required={!(cur.has_password && cur.username === f.username && cur.host === f.host)} placeholder={cur.has_password && cur.username === f.username ? "Saved. Type to replace" : ""} value={f.password} onChange={set("password")} hint="Stored encrypted and never shown again." />
+      </div>}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Text label="Sender name" maxLength={80} placeholder="Gyaanlytics Prep" value={f.from_name} onChange={set("from_name")} hint="What learners see in their inbox." />
+        <Text label="Sender address" type="email" required placeholder="prep@gyaanlytics.com" value={f.from_address} onChange={set("from_address")} hint={mailbox ? "The mailbox's own address, or an alias it's allowed to send as." : "Must be on the domain the DNS records were made for."} />
+        <Text wrap="sm:col-span-2" label="Replies go to" type="email" placeholder="support@gyaanlytics.com" value={f.reply_to} onChange={set("reply_to")} hint="Optional. Leave empty to send replies to the sender address." />
+      </div>
+      <div className="rounded-md border border-edge p-4"><p className="mb-3 font-semibold">Test before saving</p>
+        <div className="flex flex-wrap items-end gap-3"><Text wrap="min-w-60 flex-1" label="Send a test to" type="email" placeholder="Your own address" value={to} onChange={(e) => setTo(e.target.value)} />
+          <Button kind="plain" busy={busy === "testmail"} onClick={() => run("testmail", async () => { const r = await api<{ to: string }>("/admin/mail/test", { body: { settings: f, to } }); setTested(r.to); })}>Send a test email</Button></div>
+        {tested && <div className="mt-3"><Notice tone="good">Sent to {tested}. Check it&apos;s in the inbox, not spam, and that the sender looks right. Then save.</Notice></div>}</div>
+      <div className="flex flex-wrap gap-3"><Button type="submit" busy={busy === "savemail"}>Save sender</Button>
+        {d.data!.saved && <Button kind="plain" busy={busy === "resetmail"} onClick={() => run("resetmail", async () => { await api("/admin/mail", { method: "DELETE" }); setF(null); setTested(""); await d.mutate(); }, "Using the server's email settings again")}>Use the server&apos;s settings</Button>}</div>
+    </form>}</Load>
+  </section>;
+}
+
 export default function SettingsPage() {
-  const s = useApi<S>("/admin/settings"), { busy, run } = useAction(), [f, setF] = useState<S | null>(null), [days, setDays] = useState(""), [sent, setSent] = useState("");
+  const s = useApi<S>("/admin/settings"), { busy, run } = useAction(), [f, setF] = useState<S | null>(null), [days, setDays] = useState("");
   const load = (d: S) => { setF(d); setDays(d.reminder_days.join(", ")); };
   useEffect(() => { if (s.data && !f) load(s.data); }, [s.data, f]);
   const set = (k: keyof S) => (e: { target: { value: string } }) => setF({ ...f!, [k]: e.target.value });
@@ -42,8 +83,5 @@ export default function SettingsPage() {
         {(!f.refund_policy || !f.grievance_officer) && <Notice tone="warn">The {[!f.refund_policy && "refund policy", !f.grievance_officer && "grievance officer"].filter(Boolean).join(" and ")} must be filled in before launch.</Notice>}
       </Group>
       <div className="border-t border-rule py-6"><Button type="submit" busy={busy === "save"}>Save settings</Button></div></form>}</Load>
-    <section className="grid grid-cols-1 gap-x-12 gap-y-4 border-t border-rule py-8 lg:grid-cols-[17rem_minmax(0,40rem)]"><div><h2>Email</h2><p className="mt-1 text-base text-soft">Sign-up, password, receipt and reminder emails. The mail server is set on the server, in .env.</p></div>
-      <div className="space-y-3"><p>Send a message to your own address now, to check that email works and lands in the inbox, not spam.</p>
-        <Button kind="plain" busy={busy === "mail"} onClick={() => run("mail", async () => { const r = await api<{ to: string }>("/admin/settings/test-email", { method: "POST" }); setSent(r.to); })}>Send a test email</Button>
-        {sent && <Notice tone="good">Sent to {sent}. If it isn&apos;t in your inbox within a minute, check spam, then the mail setup in docs/EMAIL.md.</Notice>}</div></section></>;
+    <MailSettings /></>;
 }

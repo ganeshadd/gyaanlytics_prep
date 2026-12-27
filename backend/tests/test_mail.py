@@ -66,13 +66,13 @@ def test_admin_test_email(smtp, monkeypatch):
     owner, support = Person("Owner", admin=True), Person("Support", admin=True)  # made before switching to SMTP: they confirm through the dev mailbox
     monkeypatch.setattr(smtp, "smtp_host", "mail")
     monkeypatch.setattr(smtp, "smtp_security", "none")
-    r = owner.post("/admin/settings/test-email")
+    r = owner.post("/admin/mail/test", json={})
     assert r.status_code == 200 and FakeSMTP.sent[-1][1]["To"] == r.json()["to"]
 
     def refuse(*a, **k):
         raise smtplib.SMTPAuthenticationError(535, b"no")
     monkeypatch.setattr(mailer, "_deliver", refuse)
-    r = owner.post("/admin/settings/test-email")
+    r = owner.post("/admin/mail/test", json={})
     assert code(r) == "mail_failed" and "username or password" in r.json()["error"]["message"]
     from sqlalchemy import update
 
@@ -82,4 +82,80 @@ def test_admin_test_email(smtp, monkeypatch):
     with SessionLocal() as db:
         db.execute(update(User).where(User.id == support.id).values(admin_role="support"))
         db.commit()
-    assert support.post("/admin/settings/test-email").status_code == 403
+    assert support.post("/admin/mail/test", json={}).status_code == 403
+    assert support.get("/admin/mail").status_code == 403
+
+
+ZOHO = {"host": "smtp.zoho.in", "port": 465, "security": "ssl", "username": "prep@gyaanlytics.com", "password": "app-pass-1234",
+        "from_name": "Gyaanlytics Prep", "from_address": "prep@gyaanlytics.com", "reply_to": "support@gyaanlytics.com"}
+
+
+@pytest.fixture
+def clean_mail():
+    yield
+    from app.models import SiteSettings
+    from app.site import forget
+
+    from .conftest import SessionLocal
+    with SessionLocal() as db:
+        row = db.get(SiteSettings, 4)
+        if row:
+            db.delete(row)
+            db.commit()
+    forget()
+
+
+def test_owner_sets_a_mailbox_as_the_sender(smtp, clean_mail):
+    owner = Person("Owner", admin=True)
+    # Test before saving: the on-screen settings are used, nothing is stored.
+    r = owner.post("/admin/mail/test", json={"settings": ZOHO, "to": "someone@example.com"})
+    assert r.status_code == 200
+    conn, msg = FakeSMTP.sent[-1]
+    assert (conn.host, conn.port, conn.ssl, conn.user) == ("smtp.zoho.in", 465, True, "prep@gyaanlytics.com")
+    assert msg["From"] == "Gyaanlytics Prep <prep@gyaanlytics.com>" and msg["Reply-To"] == "support@gyaanlytics.com" and msg["To"] == "someone@example.com"
+    assert owner.get("/admin/mail").json()["saved"] is False
+
+    saved = owner.put("/admin/mail", json=ZOHO).json()
+    assert saved["source"] == "admin" and saved["has_password"] and "password" not in saved
+    from app.models import AuditLog, SiteSettings
+
+    from .conftest import SessionLocal
+    with SessionLocal() as db:
+        stored = db.get(SiteSettings, 4).values
+        assert "app-pass-1234" not in str(stored) and stored["password"]
+        assert "app-pass-1234" not in str(db.scalars(select_audit()).all())
+    # Everything the app sends now goes through the mailbox.
+    mailer._deliver("learner@example.com", "Welcome", "Hi", "")
+    assert FakeSMTP.sent[-1][0].host == "smtp.zoho.in" and FakeSMTP.sent[-1][1]["From"] == "Gyaanlytics Prep <prep@gyaanlytics.com>"
+    # Saving again without the password keeps it.
+    owner.put("/admin/mail", json={**ZOHO, "password": "", "from_name": "Gyaanlytics"})
+    mailer._deliver("learner@example.com", "Again", "Hi", "")
+    assert FakeSMTP.sent[-1][1]["From"] == "Gyaanlytics <prep@gyaanlytics.com>"
+    # And the server's .env settings come back after a reset.
+    assert owner.delete("/admin/mail").json()["source"] == "server"
+
+
+def select_audit():
+    from sqlalchemy import select
+
+    from app.models import AuditLog
+    return select(AuditLog.detail).where(AuditLog.action == "settings.mail")
+
+
+@pytest.mark.parametrize("change,word", [
+    ({"host": "localhost"}, "public name"), ({"host": "10.0.0.5"}, "public name"), ({"host": "169.254.169.254"}, "public name"), ({"host": "intranet"}, "public name"),
+    ({"security": "none"}, "Unencrypted"), ({"port": 8080}, "465"), ({"from_address": "not-an-address"}, "email address"),
+    ({"from_name": "Evil <x@y.z>"}, "sender name"), ({"username": ""}, "username"),
+])
+def test_unsafe_mail_settings_are_refused(change, word, clean_mail):
+    owner = Person("Owner", admin=True)
+    r = owner.put("/admin/mail", json={**ZOHO, **change})
+    assert r.status_code == 422 and word in r.text
+
+
+def test_built_in_server_needs_no_password(smtp, clean_mail):
+    owner = Person("Owner", admin=True)
+    r = owner.put("/admin/mail", json={"host": "mail", "port": 25, "security": "none", "from_name": "Gyaanlytics", "from_address": "prep@gyaanlytics.com"})
+    assert r.status_code == 200 and r.json()["host"] == "mail"
+    presets = owner.get("/admin/mail").json()["presets"]
+    assert {p["key"] for p in presets} >= {"zoho_in", "google", "microsoft", "builtin"}
