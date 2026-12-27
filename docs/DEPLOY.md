@@ -11,7 +11,7 @@ About two hours the first time, most of it waiting for DNS and email verificatio
 | Email | The prep@gyaanlytics.com mailbox (recommended), or the built-in mail server (docs/EMAIL.md) | Mailbox: an app password from Zoho, Google or Microsoft. Built-in: outgoing port 25 open and reverse DNS (PTR) for your IP |
 | AI | deepinfra.com and together.ai, with a little prepaid credit in each | One API key each |
 | Payments | dashboard.razorpay.com, live mode, KYC done | Key ID, Key Secret, and a webhook secret you choose |
-| Code | A private GitHub repo with the code in it | Its name, such as ganeshadd/gyaanlytics |
+| Code | A private GitHub repo with the code in it | Its name, such as ganeshadd/gyaanlytics_prep |
 
 ## 1. DNS
 
@@ -26,7 +26,7 @@ From your computer (PowerShell on Windows works too), copy the setup script to t
 ```
 scp deploy/setup-server.sh root@SERVER_IP:/root/
 ssh root@SERVER_IP
-sudo bash /root/setup-server.sh ganeshadd/gyaanlytics
+sudo bash /root/setup-server.sh ganeshadd/gyaanlytics_prep
 ```
 
 The script does the following:

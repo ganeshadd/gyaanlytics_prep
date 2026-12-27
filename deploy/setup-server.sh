@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-time setup of a fresh Ubuntu 22.04/24.04 or Debian 12 server for Gyaanlytics.
-# Run as root:   sudo bash setup-server.sh ganeshadd/gyaanlytics
+# Run as root:   sudo bash setup-server.sh ganeshadd/gyaanlytics_prep
 # It asks before anything that could lock you out, and it can be run again safely.
 set -euo pipefail
 
