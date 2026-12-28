@@ -44,7 +44,7 @@ docker compose build
 docker compose up -d   # the migrate step runs first, and the API starts only if it succeeds
 
 if healthy; then
-  docker image prune -f >/dev/null
+  docker image prune -f --filter label=com.docker.compose.project=gyaanlytics >/dev/null
   echo "Updated to $(git rev-parse --short HEAD) and healthy."
 else
   echo "The new version isn't healthy. Roll back with:  $0 --rollback"

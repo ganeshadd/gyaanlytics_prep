@@ -43,6 +43,19 @@ Keep a copy of `SECRET_KEY` from `/opt/gyaanlytics/.env` in your password manage
 
 If you chose the built-in server, add the email records it prints, then run `/opt/gyaanlytics/deploy/mail-dns.sh` until every line says OK. docs/EMAIL.md explains each record.
 
+### If the server already runs other sites
+
+`setup-server.sh` is for an empty server: it takes ports 80 and 443 and sets up the firewall. On a server whose own nginx already serves other sites (Docker, Certbot and its nginx plugin installed), use this instead, as root:
+
+```
+git clone git@github.com:ganeshadd/gyaanlytics_prep.git /opt/gyaanlytics   # with a read-only deploy key
+cd /opt/gyaanlytics && bash deploy/shared/setup.sh
+```
+
+It asks for the mailbox password and your owner email and password, then starts the app on two local ports (3100 for the site, 8100 for the API), adds one nginx site, schedules backups and gets the HTTPS certificate. It installs nothing, doesn't touch the firewall or your other sites, and can be run again if it stops part-way. It tells you when to change DNS.
+
+On such a server, run `deploy/update.sh` and `deploy/restore.sh` as root rather than with `sudo -u gyaan`. For "site doesn't load", look at nginx instead of Caddy: `nginx -t` and `/var/log/nginx/error.log`.
+
 ## 3. First login and settings
 
 1. Open https://prep.gyaanlytics.com and log in with the owner email.

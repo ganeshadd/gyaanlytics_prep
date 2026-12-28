@@ -1,0 +1,22 @@
+# For a server that already runs other sites behind its own nginx. deploy/shared/setup.sh copies this
+# next to compose.yaml, where Docker Compose picks it up by itself.
+# Nothing here is reachable from the internet: nginx passes visitors to these two local ports.
+# The memory limits keep a busy moment in this app from starving the other sites.
+services:
+  caddy:
+    profiles: ["never"]  # nginx does this job
+  web:
+    ports: ["127.0.0.1:3100:3000"]
+    networks: [inside, outside]
+    mem_limit: 1g
+  api:
+    ports: ["127.0.0.1:8100:8000"]
+    mem_limit: 3g
+  worker:
+    mem_limit: 3g
+  postgres:
+    mem_limit: 1g
+  redis:
+    mem_limit: 512m
+  qdrant:
+    mem_limit: 2g
