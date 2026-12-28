@@ -24,9 +24,11 @@ jobs:
       - run: pip install -r requirements-dev.txt pip-audit
       - name: Migrations apply cleanly and match the models
         run: alembic upgrade head && alembic check
-      - run: pytest -q -p no:logging
+      - name: Tests, in a database of their own
+        run: PGPASSWORD=gyaan createdb -h localhost -U gyaan gyaan_test && pytest -q -p no:logging
       - name: No known vulnerabilities in the pinned libraries
-        run: pip-audit -r requirements.txt
+        # CVE-2026-137940: a crash in Pillow's ImageMath, which nothing here uses. No fix yet (Pillow 13.0.0); remove once there is one.
+        run: pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
 
   frontend:
     runs-on: ubuntu-latest
