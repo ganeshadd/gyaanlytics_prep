@@ -20,6 +20,7 @@ fi
 chown -R opendkim:opendkim /etc/opendkim/keys
 chmod 700 "$KEYDIR" && chmod 600 "$KEYDIR/$SEL.private"
 
+# InternalHosts: who gets signed. The app is in another container, so the default (this one only) would leave its mail unsigned.
 cat > /etc/opendkim.conf <<CONF
 Syslog                  no
 UMask                   007
@@ -29,6 +30,7 @@ Selector                $SEL
 KeyFile                 $KEYDIR/$SEL.private
 Canonicalization        relaxed/simple
 OversignHeaders         From
+InternalHosts           127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
 SignatureAlgorithm      rsa-sha256
 Socket                  inet:8891@127.0.0.1
 UserID                  opendkim
@@ -43,6 +45,8 @@ postconf -e \
   "myorigin = \$mydomain" \
   "mydestination =" \
   "local_transport = error:this server only sends mail" \
+  "alias_maps =" \
+  "alias_database =" \
   "inet_interfaces = all" \
   "inet_protocols = ipv4" \
   "mynetworks = 127.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16" \

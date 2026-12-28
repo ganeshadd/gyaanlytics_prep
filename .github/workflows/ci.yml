@@ -70,7 +70,7 @@ jobs:
             if curl -fsSk https://localhost/api/health >/dev/null; then echo "healthy after $i tries"; exit 0; fi
             sleep 3
           done
-          docker compose ps; docker compose logs --tail 80 api migrate; exit 1
+          docker compose ps; docker compose logs --tail 80 caddy api migrate; exit 1
       - name: Smoke test through Caddy
         run: |
           curl -fsSk https://localhost/ | grep -qi "gyaanlytics"
